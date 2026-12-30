@@ -264,8 +264,13 @@ docker run --rm --entrypoint amtool -v "$PWD/observability/alertmanager:/etc/ale
 | 子系统 | 探活 URL |
 |--------|----------|
 | xiaolinstar | https://www.xiaolinstar.cn/healthz |
+| xiaolinstar-root | https://xiaolinstar.cn/healthz（apex，同 vhost，nginx 204） |
+| xiaolin-life | https://xiaolin.fun/healthz |
+| xiaolin-life-www | https://www.xiaolin.fun/healthz |
 | ai-todo | https://www.xingxiaolin.cn/healthz |
-| party-helper-root | https://www.wodi.games/healthz（301 到 API） |
+| ai-todo-root | https://xingxiaolin.cn/healthz（apex，同 vhost，200 文本 `ok`） |
+| party-helper-root | https://wodi.games/healthz（H5，200 JSON） |
+| party-helper-www | https://www.wodi.games/healthz（301 到根域名） |
 | party-helper-admin | https://admin.wodi.games/healthz |
 | party-helper-api | https://api.wodi.games/healthz |
 | drinkzen | https://drinkzen.cn/healthz |

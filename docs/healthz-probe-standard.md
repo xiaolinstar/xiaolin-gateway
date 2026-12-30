@@ -51,7 +51,11 @@ https://<对外域名>/healthz
 | 子系统 | 对外域名 | uptime 探测 | 后端实现 | 备注 |
 |--------|----------|-------------|----------|------|
 | xiaolinstar | www.xiaolinstar.cn | `/healthz` | nginx 204 | 内容站 |
+| xiaolinstar-root | xiaolinstar.cn | `/healthz` | nginx 204 | apex，与 www 同 vhost |
+| xiaolin-life | xiaolin.fun | `/healthz` | 204（后端返回） | aliyun-121 同机反代 `xiaolin-life-web` |
+| xiaolin-life-www | www.xiaolin.fun | `/healthz` | 204（后端返回） | 与根域名同 vhost，无跳转 |
 | ai-todo | www.xingxiaolin.cn | `/healthz` | 200 文本 `ok` | CD 仍用 `/v1/health*` |
+| ai-todo-root | xingxiaolin.cn | `/healthz` | 200 文本 `ok` | apex，与 www 同 vhost |
 | party-helper-root | wodi.games | `/healthz` | 200 JSON（H5） | NodePort `30020` |
 | party-helper-www | www.wodi.games | `/healthz` | 301 到根域名 | Uptime 跟随跳转 |
 | party-helper-admin | admin.wodi.games | `/healthz` | 200 | NodePort `30024` |

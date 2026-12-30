@@ -16,6 +16,9 @@ jobs:
           - name: xiaolinstar
             host: www.xiaolinstar.cn
             url: https://www.xiaolinstar.cn/healthz
+          - name: xiaolinstar-root
+            host: xiaolinstar.cn
+            url: https://xiaolinstar.cn/healthz
           - name: xiaolin-life
             host: xiaolin.fun
             url: https://xiaolin.fun/healthz
@@ -25,6 +28,9 @@ jobs:
           - name: ai-todo
             host: www.xingxiaolin.cn
             url: https://www.xingxiaolin.cn/healthz
+          - name: ai-todo-root
+            host: xingxiaolin.cn
+            url: https://xingxiaolin.cn/healthz
           - name: party-helper-root
             host: wodi.games
             url: https://wodi.games/healthz

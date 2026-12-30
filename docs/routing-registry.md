@@ -68,9 +68,11 @@ Web Service 就绪后，仅将 `drinkzen.cn` 的 `proxy_pass` 改为 `http://dri
 | ID | 探活 URL |
 |----|----------|
 | xiaolinstar | `https://www.xiaolinstar.cn/healthz` |
+| xiaolinstar-root | `https://xiaolinstar.cn/healthz`（apex，同 vhost，nginx 204） |
 | xiaolin-life | `https://xiaolin.fun/healthz` |
 | xiaolin-life-www | `https://www.xiaolin.fun/healthz` |
 | ai-todo | `https://www.xingxiaolin.cn/healthz` |
+| ai-todo-root | `https://xingxiaolin.cn/healthz`（apex，同 vhost，200 文本 `ok`） |
 | party-helper-root | `https://wodi.games/healthz`（H5，200 JSON） |
 | party-helper-www | `https://www.wodi.games/healthz`（301 到根域名） |
 | party-helper-api | `https://api.wodi.games/healthz` |
