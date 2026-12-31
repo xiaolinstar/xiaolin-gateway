@@ -56,10 +56,10 @@ https://<对外域名>/healthz
 | xiaolin-life-www | www.xiaolin.fun | `/healthz` | 204（后端返回） | 与根域名同 vhost，无跳转 |
 | ai-todo | www.xingxiaolin.cn | `/healthz` | 200 文本 `ok` | CD 仍用 `/v1/health*` |
 | ai-todo-root | xingxiaolin.cn | `/healthz` | 200 文本 `ok` | apex，与 www 同 vhost |
-| party-helper-root | wodi.games | `/healthz` | 200 JSON（H5） | NodePort `30020` |
+| party-helper-root | wodi.games | `/healthz` | 200 JSON（H5） | Traefik Ingress（节点 80） |
 | party-helper-www | www.wodi.games | `/healthz` | 301 到根域名 | Uptime 跟随跳转 |
-| party-helper-admin | admin.wodi.games | `/healthz` | 200 | NodePort `30024` |
-| party-helper-api | api.wodi.games | `/healthz` | 200 JSON | NodePort `30021` |
+| party-helper-admin | admin.wodi.games | `/healthz` | 200 | Traefik Ingress（节点 80） |
+| party-helper-api | api.wodi.games | `/healthz` | 200 JSON | Traefik Ingress（节点 80） |
 | drinkzen | drinkzen.cn | `/healthz` | 200 JSON | 当前与 API 共用服务 |
 | drinkzen-www | www.drinkzen.cn | `/healthz` | 301 到根域名 | Uptime 跟随跳转 |
 | drinkzen-api | api.drinkzen.cn | `/healthz` | 200 JSON | NodePort `31011` |

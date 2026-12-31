@@ -29,7 +29,7 @@ xiaolin-gateway/
 │   │   ├── drinkzen.conf       # drinkzen.cn/API → 111:31011 / admin → 111:31012
 │   │   └── cert/               # SSL 证书（git 忽略）
 │   └── party-helper/           # Party Helper
-│       ├── party-helper.conf   # wodi.games/API → 111:30021 / admin → 111:30024
+│       ├── party-helper.conf   # wodi.games / api / admin → 111:80（K3s Traefik Ingress）
 │       └── cert/               # SSL 证书（git 忽略）
 ├── docs/                       # 规范与说明
 │   ├── routing-registry.md     # 域名 / upstream / 负责仓库（真源）

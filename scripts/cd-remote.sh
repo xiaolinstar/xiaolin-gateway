@@ -10,11 +10,16 @@ cmd="${1:?usage: bash scripts/cd-remote.sh <cmd> [args]}"
 shift || true
 
 party_precheck() {
-  curl -fsS --max-time 15 http://111.229.38.208:30020/healthz | python3 -c \
+  curl -fsS --max-time 15 -H "Host: wodi.games" http://111.229.38.208:80/healthz | python3 -c \
     'import json,sys; value=json.load(sys.stdin); assert value.get("ok") is True and value.get("service")=="party-helper-web"; print(value)'
-  curl -fsS --max-time 15 -H "Origin: https://wodi.games" \
-    "http://111.229.38.208:30020/online/socket.io/?EIO=4&transport=polling" | python3 -c \
+  curl -fsS --max-time 15 -H "Host: wodi.games" -H "Origin: https://wodi.games" \
+    "http://111.229.38.208:80/online/socket.io/?EIO=4&transport=polling" | python3 -c \
     'import json,sys; value=sys.stdin.read(); assert value.startswith("0"); packet=json.loads(value[1:]); assert "websocket" in packet["upgrades"]; print("online transport handshake ready")'
+  curl -fsS --max-time 15 -H "Host: api.wodi.games" http://111.229.38.208:80/healthz | python3 -c \
+    'import json,sys; value=json.load(sys.stdin); assert value.get("ok") is True; print("api healthz ready")'
+  curl -fsS --max-time 15 -H "Host: admin.wodi.games" http://111.229.38.208:80/healthz | python3 -c \
+    'import json,sys; value=json.load(sys.stdin); assert value.get("ok") is True and value.get("service")=="party-helper-admin"; print("admin healthz ready")'
+
   openssl x509 -in app/party-helper/cert/wodi.games_bundle.crt -noout -checkhost wodi.games \
     | grep -F "does match certificate"
   openssl x509 -in app/party-helper/cert/wodi.games_bundle.crt -noout -checkhost www.wodi.games \

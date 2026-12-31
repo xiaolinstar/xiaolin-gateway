@@ -21,14 +21,14 @@ Internet → nginx-gateway (80/443)
 | docs | ③ 内容 | `www.xiaolinstar.cn` | `app/xiaolin-docs/xiaolin-docs.conf` | `xiaolin-service` | `124.222.98.227:8080` | [xiaolin-docs](https://github.com/xiaolinstar/xiaolin-docs) | ✅ `GET /healthz` |
 | life | ③ 内容 | `xiaolin.fun` / `www.xiaolin.fun` | `app/xiaolin-life/xiaolin-life.conf`（aliyun-121；tencent-101 empty overlay） | `xiaolin-life-web` | `host.docker.internal:8080`（aliyun-121 同机；life 用 `compose.behind-gateway.yaml`） | [xiaolin-life](https://github.com/xiaolinstar/xiaolin-life) | ✅ `GET /healthz` → 204 |
 | ai-todo | ② 应用 | `www.xingxiaolin.cn` | `ai-todo.121.overlay`（aliyun-121）；tencent-101 为 DNS 切走 + empty overlay | `ai-todo-api` | `host.docker.internal:8082`（aliyun-121 overlay）；磁盘 `ai-todo.conf` 仍为 K8s `111.229.38.208:30082`，仅非 121 用途 | [ai-todo](https://github.com/xiaolinstar/ai-todo) | ✅ `GET /healthz`（`/v1/health` 仍用于深度检查） |
-| party-root | ② 应用 | `wodi.games` | `app/party-helper/party-helper.conf` | `party-helper-web` | `111.229.38.208:30020` | [party-helper](https://github.com/xiaolinstar/party-helper) | ✅ `GET /healthz`，200 JSON |
+| party-root | ② 应用 | `wodi.games` | `app/party-helper/party-helper.conf` | `party-helper-edge` | `111.229.38.208:80`（K3s Traefik Ingress） | [party-helper](https://github.com/xiaolinstar/party-helper) | ✅ `GET /healthz`，200 JSON |
 | party-www | ① 跳转 | `www.wodi.games` | 同上 | 301 → `wodi.games`，保留路径和查询参数 | — | party-helper | 跟随跳转后 `GET /healthz` |
 | drinkzen | ② 应用 | `drinkzen.cn` | `app/drinkzen/drinkzen.conf` | `drinkzen-api`（过渡） | `111.229.38.208:31011` | [drinkzen](https://github.com/xiaolinstar/drinkzen) | ✅ `GET /healthz` |
 | drinkzen-www | ① 跳转 | `www.drinkzen.cn` | 同上 | 301 → `drinkzen.cn` | — | drinkzen | 跟随跳转后 `GET /healthz` |
 | drinkzen-api | ② 应用 | `api.drinkzen.cn` | 同上 | `drinkzen-api` | `111.229.38.208:31011` | drinkzen | ✅ `GET /healthz` |
 | drinkzen-admin | ② 应用 | `admin.drinkzen.cn` | 同上 | `drinkzen-admin` | `111.229.38.208:31012` | drinkzen | ✅ `GET /healthz` |
-| party-api | ② 应用 | `api.wodi.games` | `app/party-helper/party-helper.conf` | `party-helper-api` | `111.229.38.208:30021` | [party-helper](https://github.com/xiaolinstar/party-helper) | ✅ `GET /healthz` |
-| party-admin | ② 应用 | `admin.wodi.games` | 同上 | `party-helper-admin` | `111.229.38.208:30024` | party-helper | ✅ `GET /healthz` |
+| party-api | ② 应用 | `api.wodi.games` | `app/party-helper/party-helper.conf` | `party-helper-edge` | `111.229.38.208:80`（K3s Traefik Ingress） | [party-helper](https://github.com/xiaolinstar/party-helper) | ✅ `GET /healthz` |
+| party-admin | ② 应用 | `admin.wodi.games` | 同上 | `party-helper-edge` | `111.229.38.208:80`（K3s Traefik Ingress） | party-helper | ✅ `GET /healthz` |
 
 ### drinkzen Web 拆分计划
 
@@ -102,6 +102,17 @@ drinkzen 的三个公网入口已完成 DNS、TLS 和 `/healthz` 预检，并纳
 | 文档/内容发版 | ③ 内容仓 CD；gateway 不动 |
 | 换 VPS IP 或端口 | ① gateway upstream + ②/③ deploy 文档 |
 
-## Party Helper H5 联机入口
+## Party Helper 入口（K3s Traefik Ingress）
 
-`wodi.games` 由 H5 Nginx 同源转发 `/online/*` 与 `/online/socket.io`，联机服务仅使用集群内 ClusterIP，不增加公网端口。网关覆盖 `X-Real-IP` 与 `X-Forwarded-For`，H5 仅信任网关 `101.34.78.2`；生产 Web 使用单个 `party-helper-web` NodePort Service（同时提供 ClusterIP），并通过 `externalTrafficPolicy: Local` 保留来源 IP，所以 `111.229.38.208` 节点必须有就绪 H5 Pod。安全组仅允许 `101.34.78.2/32` 访问 `30020`。网关发布前先检查 H5、联机后端健康与真实根域名／www 证书，失败不切换配置。
+`wodi.games`、`api.wodi.games`、`admin.wodi.games` 三个入口统一指向 `111.229.38.208:80`，由 K3s 自带 Traefik 按 `Host` 路由到各自的 ClusterIP Service；应用 Service 不再使用 NodePort，节点不再为该项目暴露 `30020`／`30021`／`30024`。
+
+`wodi.games` 仍由 H5 Nginx 同源转发 `/online/*` 与 `/online/socket.io`，联机服务仅使用集群内 ClusterIP，不增加公网端口。
+
+真实客户端 IP 契约：
+
+- 网关透传原始 `Host`，并把 `X-Forwarded-For` 覆盖为真实客户端 IP（单值）。
+- Traefik `web` 入口 `forwardedHeaders.trustedIPs=101.34.78.2/32`、`notAppendXForwardedFor=true`，只信任网关且不追加自身对端地址。
+- H5 Nginx 只信任 Traefik Pod 所在网段 `10.42.0.0/24`，读取 `X-Forwarded-For` 后以单值下传给联机服务。
+- Traefik Service 使用 `externalTrafficPolicy: Local` 保留来源 IP，所以 `111.229.38.208` 节点必须有就绪的 Traefik Pod 与 H5 Pod。
+
+安全组仅允许 `101.34.78.2/32` 访问节点 80；`30020`／`30021`／`30024` 在收敛后关闭。网关发布前先检查 H5、联机后端健康与真实根域名／www 证书，失败不切换配置。

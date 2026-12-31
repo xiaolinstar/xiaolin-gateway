@@ -28,7 +28,7 @@
 
 ## 目标端口分配
 
-新项目生产使用 `31000-31999`，staging 使用 `32000-32767`。新端口块的角色偏移为 Web `+0`、API `+1`、Admin `+2`。已上线的 Party Helper 保留既有 `30020-30029` 专属块与生产 Admin `30024`，避免仅为编号一致性迁移稳定 NodePort。
+新项目生产使用 `31000-31999`，staging 使用 `32000-32767`。新端口块的角色偏移为 Web `+0`、API `+1`、Admin `+2`。已上线的 Party Helper 保留既有 `30020-30029` 专属块与生产 Admin `30024`，避免仅为编号一致性迁移稳定 NodePort（Party Helper 改为经 Traefik Ingress 暴露后，该专属块在收敛后释放，见下文例外）。
 
 | 项目         | 生产端口块    | Web     | API     | Admin   |
 | ------------ | ------------- | ------- | ------- | ------- |
@@ -46,15 +46,26 @@
 | ai-todo         | api/web | `111.229.38.208:30082` | `31031`          | 后续独立迁移                |
 | drinkzen        | api/web | `111.229.38.208:31011` | `31011`          | 已完成                      |
 | drinkzen        | admin   | `111.229.38.208:31012` | `31012`          | 已完成                      |
-| party-helper    | web     | `111.229.38.208:30020` | `30020`          | H5 联机入口                 |
-| party-helper    | api     | `111.229.38.208:30021` | `30021`          | 已完成                      |
-| party-helper    | admin   | `111.229.38.208:30024` | `30024`          | 服务已就绪，待网关切流      |
+| party-helper    | web     | `111.229.38.208:80`（Traefik Ingress） | — | 经 Ingress 暴露；NodePort `30020` 待收敛关闭 |
+| party-helper    | api     | `111.229.38.208:80`（Traefik Ingress） | — | 经 Ingress 暴露；NodePort `30021` 待收敛关闭 |
+| party-helper    | admin   | `111.229.38.208:80`（Traefik Ingress） | — | 经 Ingress 暴露；NodePort `30024` 待收敛关闭 |
 
 124 上的 legacy 内容服务不纳入本轮 k3s NodePort 改造；迁移到 111 时再分配对应项目端口块。
 
+## Party Helper 例外：经 K3s Traefik Ingress 暴露
+
+Party Helper 的三个入口（`wodi.games`、`api.wodi.games`、`admin.wodi.games`）不使用固定 NodePort，而是统一指向 K3s 节点 `111.229.38.208:80`，由 Traefik 按 `Host` 路由到各自的 ClusterIP Service。应用 Service 保持 ClusterIP，节点不再为该项目暴露 `30020`／`30021`／`30024`。
+
+- Traefik 是 K3s 自带组件，其 LoadBalancer Service 由 ServiceLB 以 hostPort 占用节点 80／443；业务 Service 不占用宿主机端口。
+- 网关必须透传原始 `Host` 并覆盖 `X-Forwarded-For`；Traefik 只信任网关 `101.34.78.2/32` 且不追加自身对端地址。
+- 安全组仅允许 `101.34.78.2/32` 访问节点 80；原 `30020`／`30021`／`30024` 在收敛后关闭。
+- 分层拨测第 2 层改为从 101 访问 `http://111.229.38.208:80/healthz` 并带 `Host` 头；无 `Host` 头会因 Traefik 无匹配规则而返回 404。
+- 其它项目（drinkzen `31010-31019`、ai-todo `31030-31039`）继续使用固定 NodePort，本例外不改变其契约与端口分配。
+- 原 `30020-30029` 端口块在收敛后释放，不再为 Party Helper 保留。
+
 ## Service 结构
 
-同一组 Pod 可使用单个生产 NodePort Service：它自带 ClusterIP，集群内部和外部网关共用同一对象。本地 base 保持 ClusterIP，生产 overlay patch 为 NodePort；无需仅为了内部访问再声明一个相同选择器的 Service。Party Helper Web 采用此方案，`party-helper-web` 提供 NodePort `30020`，Realtime 只经 H5 同源代理，保留 ClusterIP。
+同一组 Pod 可使用单个生产 NodePort Service：它自带 ClusterIP，集群内部和外部网关共用同一对象。本地 base 保持 ClusterIP，生产 overlay patch 为 NodePort；无需仅为了内部访问再声明一个相同选择器的 Service。Party Helper 已改为经 Traefik Ingress 暴露（见上节例外），不再使用该 NodePort 方案；Realtime 仍只经 H5 同源代理，保留 ClusterIP。
 
 Drinkzen 当前保留既有双 Service 结构，本次不迁移该项目。以下为其现状示例：
 
