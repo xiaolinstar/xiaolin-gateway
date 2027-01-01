@@ -25,6 +25,12 @@ party_precheck() {
   openssl x509 -in app/party-helper/cert/wodi.games_bundle.crt -noout -checkhost www.wodi.games \
     | grep -F "does match certificate"
   openssl x509 -in app/party-helper/cert/wodi.games_bundle.crt -noout -checkend 604800
+  openssl x509 -in app/party-helper/cert/api.wodi.games_bundle.crt -noout -checkhost api.wodi.games \
+    | grep -F "does match certificate"
+  openssl x509 -in app/party-helper/cert/api.wodi.games_bundle.crt -noout -checkend 604800
+  openssl x509 -in app/party-helper/cert/admin.wodi.games_bundle.crt -noout -checkhost admin.wodi.games \
+    | grep -F "does match certificate"
+  openssl x509 -in app/party-helper/cert/admin.wodi.games_bundle.crt -noout -checkend 604800
 }
 
 ensure_certs_121() {
