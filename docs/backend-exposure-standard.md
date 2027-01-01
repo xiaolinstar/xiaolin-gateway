@@ -10,6 +10,8 @@
 
 101 已经负责 TLS、域名路由和公网入口，因此 111 不再为每个业务叠加一层 LoadBalancer。若未来把网关迁入同一 k3s 集群，再统一改为 ClusterIP + Service DNS。
 
+例外：Party Helper 与 Drinkzen 已改为经 K3s Traefik Ingress 暴露（节点 80），见下文两节；其余项目仍使用固定 NodePort。
+
 ## 暴露契约字段
 
 每个接入网关的服务必须声明：
@@ -44,8 +46,8 @@
 | --------------- | ------- | ---------------------- | ---------------- | --------------------------- |
 | xiaolin-docs    | web     | `124.222.98.227:8080`  | legacy host port | 在用                        |
 | ai-todo         | api/web | `111.229.38.208:30082` | `31031`          | 后续独立迁移                |
-| drinkzen        | api/web | `111.229.38.208:80`（Traefik Ingress，待切流） | — | 经 Ingress 暴露；NodePort `31011`／`31013` 待收敛关闭 |
-| drinkzen        | admin   | `111.229.38.208:80`（Traefik Ingress，待切流） | — | 经 Ingress 暴露；NodePort `31012` 待收敛关闭 |
+| drinkzen        | api/web | `111.229.38.208:80`（Traefik Ingress） | — | 经 Ingress 暴露；NodePort `31011`／`31013` 已关闭并删除 |
+| drinkzen        | admin   | `111.229.38.208:80`（Traefik Ingress） | — | 经 Ingress 暴露；NodePort `31012` 已关闭并删除 |
 | party-helper    | web     | `111.229.38.208:80`（Traefik Ingress） | — | 经 Ingress 暴露；NodePort `30020` 已关闭 |
 | party-helper    | api     | `111.229.38.208:80`（Traefik Ingress） | — | 经 Ingress 暴露；NodePort `30021` 已关闭 |
 | party-helper    | admin   | `111.229.38.208:80`（Traefik Ingress） | — | 经 Ingress 暴露；NodePort `30024` 已关闭 |
@@ -60,16 +62,16 @@ Party Helper 的三个入口（`wodi.games`、`api.wodi.games`、`admin.wodi.gam
 - 网关必须透传原始 `Host` 并覆盖 `X-Forwarded-For`；Traefik 只信任网关 `101.34.78.2/32` 且不追加自身对端地址。
 - 安全组仅允许 `101.34.78.2/32`（及网关 IPv6 `/128`）访问节点 80；原 `30020`／`30021`／`30024` 已关闭，NodePort Service 已卸载。
 - 分层拨测第 2 层改为从 101 访问 `http://111.229.38.208:80/healthz` 并带 `Host` 头；无 `Host` 头会因 Traefik 无匹配规则而返回 404。
-- 其它项目（ai-todo `31030-31039`）继续使用固定 NodePort，本例外不改变其契约与端口分配；drinkzen 正在按下一节迁移。
+- 其它项目（ai-todo `31030-31039`）继续使用固定 NodePort，本例外不改变其契约与端口分配；drinkzen 已按下一节完成迁移。
 - 原 `30020-30029` 端口块已释放，不再为 Party Helper 保留。
 
-## Drinkzen 例外：经 K3s Traefik Ingress 暴露（待切流）
+## Drinkzen 例外：经 K3s Traefik Ingress 暴露
 
-> 状态：网关 conf 与文档已按目标态准备，**生产尚未切流**，公网仍走 NodePort `31011`／`31012`／`31013`。
+> 状态：2027-01-01 已切流并通过公网验收；`31011`／`31012`／`31013` 已在安全组关闭，NodePort Service 已从集群与 drinkzen 清单删除。
 
 Drinkzen 的三个入口（`drinkzen.cn`、`api.drinkzen.cn`、`admin.drinkzen.cn`）与 Party Helper 同样统一指向 K3s 节点 `111.229.38.208:80`，由 Traefik 按 `Host` 路由；裸域的 API 路径（`/api`、`/skills`、`/static`、`/healthz`、`/readyz`）由集群 Ingress 声明，其余路径交给 Site。
 
-- 应用 Service 保持 ClusterIP，节点不再为该项目暴露 `31011`／`31012`／`31013`（切流并验收后关闭）。
+- 应用 Service 保持 ClusterIP，节点不再为该项目暴露 `31011`／`31012`／`31013`（已关闭并删除）。
 - 网关必须透传原始 `Host` 并覆盖 `X-Forwarded-For` 为单值；Traefik 只信任网关 `101.34.78.2/32` 且不追加自身对端地址。
 - 裸域不再在网关按路径分流，分流规则真源是 drinkzen 仓库的 Ingress 清单。
 - 分层拨测第 2 层改为从 101 访问 `http://111.229.38.208:80/healthz` 并带 `Host` 头；无 `Host` 头会因 Traefik 无匹配规则而返回 404。
@@ -79,7 +81,7 @@ Drinkzen 的三个入口（`drinkzen.cn`、`api.drinkzen.cn`、`admin.drinkzen.c
 
 同一组 Pod 可使用单个生产 NodePort Service：它自带 ClusterIP，集群内部和外部网关共用同一对象。本地 base 保持 ClusterIP，生产 overlay patch 为 NodePort；无需仅为了内部访问再声明一个相同选择器的 Service。Party Helper 已改为经 Traefik Ingress 暴露（见上节例外），不再使用该 NodePort 方案；Realtime 仍只经 H5 同源代理，保留 ClusterIP。
 
-Drinkzen 正在迁移到 Traefik Ingress（见上节例外）：过渡期保留既有双 Service 结构，切流并验收后删除 `drinkzen-*-gateway` NodePort Service。以下为其过渡期现状示例：
+Drinkzen 已改为经 Traefik Ingress 暴露（见上节例外），`drinkzen-*-gateway` NodePort Service 已从 drinkzen 清单与集群删除。下列结构仅作历史与回退参考：
 
 ```yaml
 apiVersion: v1
@@ -99,7 +101,7 @@ spec:
       nodePort: 31011
 ```
 
-drinkzen `v0.8.9` 起，原 `drinkzen-api`、`drinkzen-admin` Service 固定为 ClusterIP，生产 overlay 额外创建上述 gateway NodePort Service。本地开发 overlay 仍可显式使用 LoadBalancer，不属于生产暴露面。k3s ServiceLB 暂不全局禁用，待确认没有其他业务依赖后再单独处理。
+drinkzen `v0.8.9` 起，原 `drinkzen-api`、`drinkzen-admin` Service 固定为 ClusterIP，生产 overlay 曾额外创建上述 gateway NodePort Service；2027-01-01 迁移到 Traefik Ingress 后已删除。本地开发 overlay 仍可显式使用 LoadBalancer，不属于生产暴露面。k3s ServiceLB 暂不全局禁用，待确认没有其他业务依赖后再单独处理。
 
 安全组只允许 `101.34.78.2/32` 访问已经启用的生产 NodePort；不向公网开放整个 `30000-32767` 范围。
 

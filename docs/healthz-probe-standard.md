@@ -60,10 +60,10 @@ https://<对外域名>/healthz
 | party-helper-www | www.wodi.games | `/healthz` | 301 到根域名 | Uptime 跟随跳转 |
 | party-helper-admin | admin.wodi.games | `/healthz` | 200 | Traefik Ingress（节点 80） |
 | party-helper-api | api.wodi.games | `/healthz` | 200 JSON | Traefik Ingress（节点 80） |
-| drinkzen | drinkzen.cn | `/healthz` | 200 JSON | 经 Ingress 路由到 API（待切流） |
+| drinkzen | drinkzen.cn | `/healthz` | 200 JSON | 经 Ingress 路由到 API |
 | drinkzen-www | www.drinkzen.cn | `/healthz` | 301 到根域名 | Uptime 跟随跳转 |
-| drinkzen-api | api.drinkzen.cn | `/healthz` | 200 JSON | Traefik Ingress（节点 80，待切流） |
-| drinkzen-admin | admin.drinkzen.cn | `/healthz` | 200 | Traefik Ingress（节点 80，待切流） |
+| drinkzen-api | api.drinkzen.cn | `/healthz` | 200 JSON | Traefik Ingress（节点 80） |
+| drinkzen-admin | admin.drinkzen.cn | `/healthz` | 200 | Traefik Ingress（节点 80） |
 
 合并代码后需对应用/内容仓执行 **CD**，公网 `/healthz` 才会生效；gateway `uptime.yml` 已统一探测 `/healthz`。
 

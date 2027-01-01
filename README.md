@@ -26,7 +26,7 @@ xiaolin-gateway/
 │   │   ├── ai-todo.conf        # 磁盘仍为 K8s IP；121 用 overlay
 │   │   └── cert/               # SSL 证书（git 忽略）
 │   ├── drinkzen/               # drinkzen（奶茶仙人）
-│   │   ├── drinkzen.conf       # drinkzen.cn / api / admin → 111:80（K3s Traefik Ingress，待切流）
+│   │   ├── drinkzen.conf       # drinkzen.cn / api / admin → 111:80（K3s Traefik Ingress）
 │   │   └── cert/               # SSL 证书（git 忽略）
 │   └── party-helper/           # Party Helper
 │       ├── party-helper.conf   # wodi.games / api / admin → 111:80（K3s Traefik Ingress）

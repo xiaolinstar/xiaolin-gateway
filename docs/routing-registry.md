@@ -23,20 +23,20 @@ Internet → nginx-gateway (80/443)
 | ai-todo | ② 应用 | `www.xingxiaolin.cn` | `ai-todo.121.overlay`（aliyun-121）；tencent-101 为 DNS 切走 + empty overlay | `ai-todo-api` | `host.docker.internal:8082`（aliyun-121 overlay）；磁盘 `ai-todo.conf` 仍为 K8s `111.229.38.208:30082`，仅非 121 用途 | [ai-todo](https://github.com/xiaolinstar/ai-todo) | ✅ `GET /healthz`（`/v1/health` 仍用于深度检查） |
 | party-root | ② 应用 | `wodi.games` | `app/party-helper/party-helper.conf` | `party-helper-edge` | `111.229.38.208:80`（K3s Traefik Ingress） | [party-helper](https://github.com/xiaolinstar/party-helper) | ✅ `GET /healthz`，200 JSON |
 | party-www | ① 跳转 | `www.wodi.games` | 同上 | 301 → `wodi.games`，保留路径和查询参数 | — | party-helper | 跟随跳转后 `GET /healthz` |
-| drinkzen | ② 应用 | `drinkzen.cn` | `app/drinkzen/drinkzen.conf` | `drinkzen-edge`（待切流） | `111.229.38.208:80`（K3s Traefik Ingress） | [drinkzen](https://github.com/xiaolinstar/drinkzen) | ✅ `GET /healthz` |
+| drinkzen | ② 应用 | `drinkzen.cn` | `app/drinkzen/drinkzen.conf` | `drinkzen-edge` | `111.229.38.208:80`（K3s Traefik Ingress） | [drinkzen](https://github.com/xiaolinstar/drinkzen) | ✅ `GET /healthz` |
 | drinkzen-www | ① 跳转 | `www.drinkzen.cn` | 同上 | 301 → `drinkzen.cn` | — | drinkzen | 跟随跳转后 `GET /healthz` |
-| drinkzen-api | ② 应用 | `api.drinkzen.cn` | 同上 | `drinkzen-edge`（待切流） | `111.229.38.208:80`（K3s Traefik Ingress） | drinkzen | ✅ `GET /healthz` |
-| drinkzen-admin | ② 应用 | `admin.drinkzen.cn` | 同上 | `drinkzen-edge`（待切流） | `111.229.38.208:80`（K3s Traefik Ingress） | drinkzen | ✅ `GET /healthz` |
+| drinkzen-api | ② 应用 | `api.drinkzen.cn` | 同上 | `drinkzen-edge` | `111.229.38.208:80`（K3s Traefik Ingress） | drinkzen | ✅ `GET /healthz` |
+| drinkzen-admin | ② 应用 | `admin.drinkzen.cn` | 同上 | `drinkzen-edge` | `111.229.38.208:80`（K3s Traefik Ingress） | drinkzen | ✅ `GET /healthz` |
 | party-api | ② 应用 | `api.wodi.games` | `app/party-helper/party-helper.conf` | `party-helper-edge` | `111.229.38.208:80`（K3s Traefik Ingress） | [party-helper](https://github.com/xiaolinstar/party-helper) | ✅ `GET /healthz` |
 | party-admin | ② 应用 | `admin.wodi.games` | 同上 | `party-helper-edge` | `111.229.38.208:80`（K3s Traefik Ingress） | party-helper | ✅ `GET /healthz` |
 
-### drinkzen 入口迁移（待切流）
+### drinkzen 入口（K3s Traefik Ingress）
 
-> 状态：网关 conf 与本文已按目标态准备，**生产尚未切流**，公网仍走 NodePort `31011`／`31012`／`31013`。切流完成后再去掉本节的「待切流」标记。
+> 状态：2027-01-01 已切流并通过公网验收；`31011`／`31012`／`31013` 已在安全组关闭，对应 NodePort Service 已从集群与 drinkzen 清单删除。
 
 `drinkzen.cn`、`api.drinkzen.cn`、`admin.drinkzen.cn` 统一指向 K3s 节点 `111.229.38.208:80`，由 Traefik 按 `Host`（裸域再按 `Path`）路由到各自的 ClusterIP Service：
 
-| 服务角色 | 集群 Service | 裸域路径 | 迁移前 NodePort |
+| 服务角色 | 集群 Service | 裸域路径 | 原 NodePort（已关闭） |
 |----------|--------------|----------|-----------------|
 | 业务 API | `drinkzen-api` | `/api`、`/skills`、`/static`、`/healthz`、`/readyz`；`api.drinkzen.cn` 全量 | `31011` |
 | 内容站 Site | `drinkzen-site` | `/` 兜底 | `31013` |
@@ -44,7 +44,7 @@ Internet → nginx-gateway (80/443)
 
 - 网关不再按路径分流，裸域 vhost 只保留单一 `location /`；分流规则真源是 drinkzen 仓库的 Ingress 清单。
 - 网关必须透传原始 `Host` 并覆盖 `X-Forwarded-For` 为单值。
-- 切流并验收后关闭 `31011`／`31012`／`31013`，节点 80 仅允许网关 `101.34.78.2/32`。
+- 节点 80 仅允许网关来源访问；原 `31011`／`31012`／`31013` 已关闭并从集群删除。
 - `www.drinkzen.cn` 的 HTTP/HTTPS 仍统一 301 到根域名；证书 SAN 已覆盖 `www.drinkzen.cn`。
 
 ### 证书目录（git 忽略，服务器手动上传）
