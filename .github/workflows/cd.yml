@@ -16,6 +16,11 @@ on:
         required: true
         type: boolean
         default: false
+      skip_drinkzen_precheck:
+        description: "Skip DrinkZen upstream precheck (tencent-101 only)."
+        required: true
+        type: boolean
+        default: false
   workflow_run:
     workflows: [CI]
     types: [completed]
@@ -50,6 +55,7 @@ jobs:
     env:
       DEPLOY_TARGET: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.target || 'tencent-101' }}
       SKIP_PARTY_HELPER_PRECHECK: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.skip_party_helper_precheck || false }}
+      SKIP_DRINKZEN_PRECHECK: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.skip_drinkzen_precheck || false }}
       # Optional GitHub Environment Variable. Empty → default on for tencent-101, off for aliyun-121.
       ENABLE_OBSERVABILITY: ${{ vars.ENABLE_OBSERVABILITY }}
 
@@ -73,6 +79,16 @@ jobs:
           password: ${{ secrets.SERVER_PASSWORD }}
           script_stop: true
           script: cd ${{ env.SERVER_DIR }} && bash scripts/cd-remote.sh party-precheck
+
+      - name: Verify DrinkZen upstream and certificates
+        if: ${{ env.DEPLOY_TARGET == 'tencent-101' && env.SKIP_DRINKZEN_PRECHECK != 'true' }}
+        uses: appleboy/ssh-action@v1.0.0
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          password: ${{ secrets.SERVER_PASSWORD }}
+          script_stop: true
+          script: cd ${{ env.SERVER_DIR }} && bash scripts/cd-remote.sh drinkzen-precheck
 
       - name: Ensure life + ai-todo cert files exist (aliyun-121)
         if: ${{ env.DEPLOY_TARGET == 'aliyun-121' }}

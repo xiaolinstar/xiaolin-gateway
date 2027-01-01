@@ -33,6 +33,29 @@ party_precheck() {
   openssl x509 -in app/party-helper/cert/admin.wodi.games_bundle.crt -noout -checkend 604800
 }
 
+drinkzen_precheck() {
+  # Traefik routes by Host, so every probe must carry the real domain.
+  curl -fsS --max-time 15 -H "Host: drinkzen.cn" http://111.229.38.208:80/healthz | python3 -c \
+    'import json,sys; value=json.load(sys.stdin); assert value.get("status")=="ok"; print("apex api healthz ready")'
+  curl -fsS --max-time 15 -H "Host: drinkzen.cn" http://111.229.38.208:80/ | grep -Fq "<html"
+  curl -fsS --max-time 15 -H "Host: api.drinkzen.cn" http://111.229.38.208:80/healthz | python3 -c \
+    'import json,sys; value=json.load(sys.stdin); assert value.get("status")=="ok"; print("api healthz ready")'
+  curl -fsS --max-time 15 -H "Host: admin.drinkzen.cn" http://111.229.38.208:80/healthz | python3 -c \
+    'import json,sys; value=json.load(sys.stdin); assert value.get("ok") is True and value.get("service")=="drinkzen-admin"; print("admin healthz ready")'
+
+  openssl x509 -in app/drinkzen/cert/drinkzen.cn_bundle.crt -noout -checkhost drinkzen.cn \
+    | grep -F "does match certificate"
+  openssl x509 -in app/drinkzen/cert/drinkzen.cn_bundle.crt -noout -checkhost www.drinkzen.cn \
+    | grep -F "does match certificate"
+  openssl x509 -in app/drinkzen/cert/drinkzen.cn_bundle.crt -noout -checkend 604800
+  openssl x509 -in app/drinkzen/cert/api.drinkzen.cn_bundle.crt -noout -checkhost api.drinkzen.cn \
+    | grep -F "does match certificate"
+  openssl x509 -in app/drinkzen/cert/api.drinkzen.cn_bundle.crt -noout -checkend 604800
+  openssl x509 -in app/drinkzen/cert/admin.drinkzen.cn_bundle.crt -noout -checkhost admin.drinkzen.cn \
+    | grep -F "does match certificate"
+  openssl x509 -in app/drinkzen/cert/admin.drinkzen.cn_bundle.crt -noout -checkend 604800
+}
+
 ensure_certs_121() {
   if [[ ! -f app/xiaolin-life/cert/xiaolin.fun.pem || ! -f app/xiaolin-life/cert/xiaolin.fun.key \
      || ! -f app/ai-todo/cert/xingxiaolin.cn.pem || ! -f app/ai-todo/cert/xingxiaolin.cn.key ]]; then
@@ -62,6 +85,9 @@ case "$cmd" in
   party-precheck)
     party_precheck
     ;;
+  drinkzen-precheck)
+    drinkzen_precheck
+    ;;
   ensure-certs-121)
     ensure_certs_121
     ;;
@@ -83,7 +109,7 @@ case "$cmd" in
     ;;
   *)
     echo "unknown cmd: $cmd" >&2
-    echo "known: sync party-precheck ensure-certs-121 seed-verify compose-pull compose-up nginx-reload prune" >&2
+    echo "known: sync party-precheck drinkzen-precheck ensure-certs-121 seed-verify compose-pull compose-up nginx-reload prune" >&2
     exit 1
     ;;
 esac

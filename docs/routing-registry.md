@@ -23,24 +23,29 @@ Internet → nginx-gateway (80/443)
 | ai-todo | ② 应用 | `www.xingxiaolin.cn` | `ai-todo.121.overlay`（aliyun-121）；tencent-101 为 DNS 切走 + empty overlay | `ai-todo-api` | `host.docker.internal:8082`（aliyun-121 overlay）；磁盘 `ai-todo.conf` 仍为 K8s `111.229.38.208:30082`，仅非 121 用途 | [ai-todo](https://github.com/xiaolinstar/ai-todo) | ✅ `GET /healthz`（`/v1/health` 仍用于深度检查） |
 | party-root | ② 应用 | `wodi.games` | `app/party-helper/party-helper.conf` | `party-helper-edge` | `111.229.38.208:80`（K3s Traefik Ingress） | [party-helper](https://github.com/xiaolinstar/party-helper) | ✅ `GET /healthz`，200 JSON |
 | party-www | ① 跳转 | `www.wodi.games` | 同上 | 301 → `wodi.games`，保留路径和查询参数 | — | party-helper | 跟随跳转后 `GET /healthz` |
-| drinkzen | ② 应用 | `drinkzen.cn` | `app/drinkzen/drinkzen.conf` | `drinkzen-api`（过渡） | `111.229.38.208:31011` | [drinkzen](https://github.com/xiaolinstar/drinkzen) | ✅ `GET /healthz` |
+| drinkzen | ② 应用 | `drinkzen.cn` | `app/drinkzen/drinkzen.conf` | `drinkzen-edge`（待切流） | `111.229.38.208:80`（K3s Traefik Ingress） | [drinkzen](https://github.com/xiaolinstar/drinkzen) | ✅ `GET /healthz` |
 | drinkzen-www | ① 跳转 | `www.drinkzen.cn` | 同上 | 301 → `drinkzen.cn` | — | drinkzen | 跟随跳转后 `GET /healthz` |
-| drinkzen-api | ② 应用 | `api.drinkzen.cn` | 同上 | `drinkzen-api` | `111.229.38.208:31011` | drinkzen | ✅ `GET /healthz` |
-| drinkzen-admin | ② 应用 | `admin.drinkzen.cn` | 同上 | `drinkzen-admin` | `111.229.38.208:31012` | drinkzen | ✅ `GET /healthz` |
+| drinkzen-api | ② 应用 | `api.drinkzen.cn` | 同上 | `drinkzen-edge`（待切流） | `111.229.38.208:80`（K3s Traefik Ingress） | drinkzen | ✅ `GET /healthz` |
+| drinkzen-admin | ② 应用 | `admin.drinkzen.cn` | 同上 | `drinkzen-edge`（待切流） | `111.229.38.208:80`（K3s Traefik Ingress） | drinkzen | ✅ `GET /healthz` |
 | party-api | ② 应用 | `api.wodi.games` | `app/party-helper/party-helper.conf` | `party-helper-edge` | `111.229.38.208:80`（K3s Traefik Ingress） | [party-helper](https://github.com/xiaolinstar/party-helper) | ✅ `GET /healthz` |
 | party-admin | ② 应用 | `admin.wodi.games` | 同上 | `party-helper-edge` | `111.229.38.208:80`（K3s Traefik Ingress） | party-helper | ✅ `GET /healthz` |
 
-### drinkzen Web 拆分计划
+### drinkzen 入口迁移（待切流）
 
-最终状态中，`drinkzen.cn` 与 `api.drinkzen.cn` 暂时共用 `drinkzen-api:31011`。独立 Web Service 部署后再拆分用户入口：
+> 状态：网关 conf 与本文已按目标态准备，**生产尚未切流**，公网仍走 NodePort `31011`／`31012`／`31013`。切流完成后再去掉本节的「待切流」标记。
 
-| 服务角色 | Upstream | 暴露端点 | 切换条件 |
-|----------|----------|----------|----------|
-| 用户端 Web | `drinkzen-web` | 目标 NodePort `31010` | Service 部署且 `GET /healthz` 可用 |
-| 业务 API | `drinkzen-api` | NodePort `31011` | 固定生产契约 |
-| 管理后台 | `drinkzen-admin` | NodePort `31012` | 固定生产契约 |
+`drinkzen.cn`、`api.drinkzen.cn`、`admin.drinkzen.cn` 统一指向 K3s 节点 `111.229.38.208:80`，由 Traefik 按 `Host`（裸域再按 `Path`）路由到各自的 ClusterIP Service：
 
-Web Service 就绪后，仅将 `drinkzen.cn` 的 `proxy_pass` 改为 `http://drinkzen-web`，API 域名和管理后台无需改动。当前 `drinkzen.cn` 证书的 SAN 已覆盖 `www.drinkzen.cn`；`www` 的 HTTP/HTTPS 请求统一 301 到根域名。
+| 服务角色 | 集群 Service | 裸域路径 | 迁移前 NodePort |
+|----------|--------------|----------|-----------------|
+| 业务 API | `drinkzen-api` | `/api`、`/skills`、`/static`、`/healthz`、`/readyz`；`api.drinkzen.cn` 全量 | `31011` |
+| 内容站 Site | `drinkzen-site` | `/` 兜底 | `31013` |
+| 管理后台 | `drinkzen-admin` | `admin.drinkzen.cn` 全量 | `31012` |
+
+- 网关不再按路径分流，裸域 vhost 只保留单一 `location /`；分流规则真源是 drinkzen 仓库的 Ingress 清单。
+- 网关必须透传原始 `Host` 并覆盖 `X-Forwarded-For` 为单值。
+- 切流并验收后关闭 `31011`／`31012`／`31013`，节点 80 仅允许网关 `101.34.78.2/32`。
+- `www.drinkzen.cn` 的 HTTP/HTTPS 仍统一 301 到根域名；证书 SAN 已覆盖 `www.drinkzen.cn`。
 
 ### 证书目录（git 忽略，服务器手动上传）
 
@@ -115,4 +120,4 @@ drinkzen 的三个公网入口已完成 DNS、TLS 和 `/healthz` 预检，并纳
 - H5 Nginx 只信任 Traefik Pod 所在网段 `10.42.0.0/24`，读取 `X-Forwarded-For` 后以单值下传给联机服务。
 - Traefik Service 使用 `externalTrafficPolicy: Local` 保留来源 IP，所以 `111.229.38.208` 节点必须有就绪的 Traefik Pod 与 H5 Pod。
 
-安全组仅允许 `101.34.78.2/32` 访问节点 80；`30020`／`30021`／`30024` 在收敛后关闭。网关发布前先检查 H5、联机后端健康与真实根域名／www 证书，失败不切换配置。
+安全组仅允许 `101.34.78.2/32`（及网关 IPv6 `/128`）访问节点 80；`30020`／`30021`／`30024` 已关闭，对应 NodePort Service 已卸载，`30020-30029` 端口块已释放。网关发布前先检查 H5、联机后端健康与真实根域名／www 证书，失败不切换配置。
